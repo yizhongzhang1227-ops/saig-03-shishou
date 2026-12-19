@@ -1,0 +1,102 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; connect-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>时守 · 本地姿态实验室</title><link rel="stylesheet" href="design.css"><link rel="icon" href="mark.svg">
+</head><body>
+<header><div class="wrap bar">
+<div class="brand"><img src="mark.svg" width="36" alt="">时守</div><span class="tagline">本地姿态实验室</span>
+<div class="flex"></div><span class="health" id="health">载入本机模型</span>
+<button class="text" id="history">复核历史</button><button class="text" id="basis"><i data-i="book"></i>识别依据</button>
+<button class="primary" id="choose"><i data-i="upload"></i>导入图片</button>
+</div></header>
+<main class="wrap">
+<div class="review-note">合成训练室　｜　模型在设备上运行，导入图片不会上传。请勿使用监控图片。</div>
+<div hidden><div id="clips"></div><button id="replay"></button><button id="returnDemo"></button></div>
+<div id="failure" role="alert" hidden><span></span><button id="ack">知道了</button></div>
+<div class="heading">
+<div><div class="overline"><span></span>本地姿态分析　/　练习模式</div><h1 id="project">街区图像复核</h1></div>
+<div class="step"><div><label for="threshold">持续超过</label></div><div class="spin">
+<button id="less" title="减少一秒" aria-label="减少一秒">−</button><input id="threshold" type="number" min="1" max="60" step="1" value="10" aria-label="提示阈值秒数"><span>秒</span><button id="more" title="增加一秒" aria-label="增加一秒">+</button></div>后提示</div>
+</div>
+<div id="sourceInfo" hidden><div><strong id="sceneLabel"></strong><span id="sceneText"></span></div><div class="preset"><button id="replay">按原间隔复演</button><button id="thresholdPreset">2 秒短片演练</button></div></div>
+<div class="grid">
+<section class="viewer panel">
+<div class="vbar"><strong><i data-i="pin"></i><span id="camera">训练室 · 机位 A</span></strong><span class="source" id="source">合成图例</span><div class="flex"></div>
+<button class="text" id="overlay" aria-pressed="true" title="切换关节与区域标记"><i data-i="scan"></i><b>姿态标记</b></button>
+<button class="icon" id="expand" title="放大当前图" aria-label="放大当前图"><i data-i="expand"></i></button>
+</div>
+<div class="frame" id="stage">
+<canvas id="view" width="1000" height="560" aria-label="当前图片及姿态叠加"></canvas>
+<div id="live" hidden role="status"><strong id="liveStatus"></strong><button id="cancel">中断</button></div>
+<div id="loading"><span class="loader"></span><strong id="loadingText">载入本地姿态模型…</strong><button id="retry" hidden>重新载入</button></div>
+</div>
+<div class="toolbar">
+<button class="icon play" id="play" title="播放或暂停" aria-label="播放或暂停"><i data-i="play"></i></button>
+<button class="icon" id="prev" title="前一张" aria-label="前一张"><i data-i="prev"></i></button><button class="icon" id="next" title="后一张" aria-label="后一张"><i data-i="next"></i></button>
+<span class="mono" id="counter">00 / 00</span><div class="flex"></div>
+<span id="timelabel">拍摄时间</span><span class="mono" id="clock">—</span>
+</div>
+<div class="timeline" id="strip" aria-label="按拍摄时间排列的图片"></div>
+<div class="legend"><span><em></em>未见倒地</span><span><em></em>持续观察</span><span><em></em>达到提示条件</span><span><em></em>姿态不清</span><span><em></em>局部线索 / 斜向躯干</span><span><em></em>局部直立</span><div class="flex"></div><small id="interval"></small></div>
+<div id="notes"><button id="zoomCrop" hidden>看局部</button><span id="exposure"></span><button id="mark">逐图复核</button><button id="peak">最长片段</button></div>
+<div class="origin"><span id="origin"></span><button id="originOpen" class="text">来源与时间</button></div></section>
+<aside>
+<section class="panel reading">
+<div class="cap"><h2>当前画面</h2><span id="flag" class="flag">待分析</span></div>
+<div class="timer"><div><div id="durationLabel" class="muted">连续倒地姿态</div><div class="digits"><span id="seconds">—</span> <small>秒</small></div></div>
+<div id="watch"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" pathLength="100"></circle><circle cx="40" cy="40" r="34" pathLength="100" id="progress"></circle></svg><i data-i="timer"></i></div></div>
+<p id="hint">正在分析画面…</p>
+<div class="metrics"><div><label>躯干与水平夹角</label><b id="angle">—</b></div><div><label>肩踝横距 / 躯干长</label><b id="flat">—</b></div></div>
+<div id="explain"> </div>
+<div class="chartblock"><div class="cap"><b>时长变化</b><small id="chartLegend"> </small></div><div id="chart" aria-label="连续时长曲线，点击查看对应图片"></div></div>
+</section>
+<section class="panel alerts">
+<div class="cap"><h2>全组人工复核 <span id="total">0</span></h2><button class="text" id="export" disabled><i data-i="out"></i>导出 JSON</button></div>
+<div id="breakdown"></div><div id="events"></div><div class="footnote"><i data-i="shield"></i>仅提示可疑姿态，不判断病因或自动处置。</div>
+</section>
+</aside></div>
+<div class="auditBar"><span id="summary">逐图分析中</span><span class="flex"></span><button class="text" id="engine">引擎与耗时</button><button id="receipt"><i data-i="out"></i>导出复算记录</button></div>
+<section class="cases" id="cases"><div class="cap"><h2>换组验证</h2><small>自绘合成图片 · 与导入图片使用相同算法</small><div class="flex"></div><button class="text" id="variant"><i data-i="refresh"></i>换一组场景</button></div>
+<div id="samples"></div></section>
+<footer><span>时守 3.0 · 浏览器本地版</span><button class="text" id="credits">BlazePose Lite [1–4] · EfficientDet Lite0 [11] · MoveNet Lightning [12]</button><button class="text" id="clear">清空本次数据</button></footer>
+</main>
+<dialog id="upload" aria-labelledby="upTitle"><form id="form">
+<div class="cap"><h2 id="upTitle">导入本机图片</h2><button type="button" data-close aria-label="关闭" class="icon"><i data-i="x"></i></button></div>
+<p>请选择同一固定位置拍摄的单人图片，仅使用得到许可的素材。禁止真实监控。图片只在当前浏览器内处理。</p>
+<label class="drop" id="drop"><i data-i="upload"></i><strong id="picked">选择图片或拖放到此处</strong><small>JPG / PNG / WebP　最多 90 张 · 每张 ≤16 MB</small><input type="file" id="files" multiple accept="image/png,image/jpeg,image/webp"></label>
+<label class="field">机位与位置<input type="text" id="location" maxlength="48" required placeholder="例如　步行街北入口 · 02"></label>
+<label class="field">拍摄时间来源<select id="timeMode"><option value="filenames">读取文件名中的时间（推荐）</option><option value="fixed">提供起始拍摄时间和等间隔</option></select></label>
+<div id="fixed" hidden><div class="pair">
+<label class="field">首张时间（UTC+8）<input type="datetime-local" step="1" id="start"></label>
+<label class="field">真实间隔（秒）<input type="number" value="2" min="0.1" max="60" step="0.1" id="step"></label></div></div>
+<div id="format">文件名示例　20261219_143205.jpg 或 20261219_143205_250.png<br>按东八区解析，自动按时间排序。</div>
+<div class="tip">单张只看姿态，不累计时长。相邻两图间隔超过 3 秒会重新计时。换组前请先导出需要保留的复核记录。</div>
+<label class="check"><input id="paced" type="checkbox">按拍摄间隔逐张送图（实时时钟演练，默认批量）</label>
+<label class="check"><input id="synthetic" type="checkbox">这组图片是合成样本（导出时会标注）</label>
+<label class="check"><input required id="consent" type="checkbox">我已核对授权、机位和时间，所选图片不含真实监控。</label>
+<p class="error" id="fileError" role="alert"></p>
+<div class="actions"><button type="button" data-close>取消</button><button type="submit" class="primary">本地分析</button></div>
+</form></dialog>
+<dialog id="report"><div class="cap"><h2>提示详情 · 人工复核</h2><button data-close class="icon" aria-label="关闭"><i data-i="x"></i></button></div>
+<img id="snapshot" alt="触发画面与时间、地点"><div id="details"></div>
+<label class="field">人工判断<select id="decision"><option>待复核</option><option>需关注</option><option>误报</option><option>无法判断</option></select></label>
+<label class="field">复核说明（可选）<input id="note" maxlength="100" placeholder="请勿填写姓名或其他身份资料"></label>
+<p class="tip">本机保留最多 20 组复核状态，原图及备注只在当前页。保存后可导出含截图的 JSON，请仅在本机保管。</p>
+<div class="actions"><button id="saveImage"><i data-i="out"></i>保存截图</button><button class="primary" id="save">保存复核</button></div></dialog>
+<dialog id="zoom"><div class="cap"><h2>画面细看</h2><button data-close aria-label="关闭" class="icon"><i data-i="x"></i></button></div><img id="large" alt="放大的当前画面"></dialog>
+<dialog id="guide"><div class="cap"><h2>识别依据与局限</h2><button data-close aria-label="关闭" class="icon"><i data-i="x"></i></button></div>
+<h3>01　从像素提取姿态</h3>
+<p>本机 CPU 逐图运行 MediaPipe Pose Landmarker Lite，BlazePose GHUM Lite，float16 第 1 版 [1–4]。人体检测器先定位，关键点模型再估计 33 点。本工具只用肩、肘、腕、髋、膝、踝，丢弃面部点，不做身份比对。新片段先在原图和局部两个尺度核对倒地姿态。姿态不清时尝试左右旋转，前图若为疑似倒地，另尝试在附近用两种尺寸裁剪当前图。坐标映回原图，不用前图结果代替当前判断。</p>
+<h3>补充复核 · 框内与全景分开</h3><p>原图不足时，使用 MediaPipe EfficientDet-Lite0，float16/1 [11] 查找可能的人体。Google MoveNet SinglePose Lightning 第 4 版 [12] 以 TensorFlow.js 4.22.0 / WASM [13] 在局部视图核对身体关节。两者均为 Google 的 Apache 2.0 权重。只显示身体关键点，不比对身份。</p>
+<p>远景仅标出最多 3 个局部直立目标，不能排除人群中另有跌倒。斜向躯干只有局部证据，不能判定是否已倒地。两者均不算正常、完整倒地或持续事件，点击计数逐张复查。局部特写没有全身信息时请换拍摄角度，不能据此补全动作。</p>
+<h3>02　判断横卧特征</h3>
+<p>以肩、髋中点的距离作躯干长。躯干与水平夹角 ≤30°，肩踝横距至少为躯干长的 1.28 倍，肩髋膝踝的垂直跨度 &lt;1.18 倍，髋踝高差 &lt;0.82 倍时才计入。腿部支撑、躯干直立可排除部分弯腰与坐蹲。此步骤使用规则，无法诊断晕厥。</p>
+<p>若腿部缺失，只在双肩、双髋可见，躯干较大、与水平夹角 ≤24°，且髋部延长线指向画面外时单独累计局部横卧线索。它只供人工复核，不算全身倒地检出，切换证据类型须重新计时。下部小目标或证据不足时，在同图不同尺度和方向重试，至少两个尺度的姿态、位置、躯干长度和方向一致才采用。不能跟踪身份或保证多人场景覆盖。</p>
+<h3>03　按时间戳计时</h3>
+<p>从首次可疑图到当前图的拍摄时间差严格超过阈值时才提示一次。单图不能证明持续性。姿态不明、恢复、间隔大于 3 秒、机位或髋部位置突变会中断计时。序列只代表采样时刻，不能证明图间状态。建议固定平视机位、单人完整入镜、每 1–2 秒一张。</p>
+<p class="tip">卧姿休息可能误报。多人、遮挡、坐卧重叠、蜷缩、俯拍或远景可能漏检。提示仅供人工核对，不可用于真实救援决策。图片与自由备注只在当前页面。浏览器本地保留最近 20 组机位、时间、数量、内容摘要和人工操作状态，可在复核历史中移除。已下载的文件由你保管。</p>
+<h3>运行版本与引用</h3>
+<p>Google LLC · Apache 2.0　@mediapipe/tasks-vision 0.10.22-rc.20250304，IMAGE 模式，无云端推理。权重 pose_landmarker_lite.task，SHA-256</p><code>59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a</code>
+<ol><li>Google AI Edge. MediaPipe Pose Landmarker for Web.</li><li>Bazarevsky 等，2020. BlazePose. arXiv 2006.10204.</li><li>Google. BlazePose GHUM 3D 模型卡，第 2–3 页。</li><li>Google MediaPipe Models, pose_landmarker_lite/float16/1.</li><li value="11">Google MediaPipe EfficientDet-Lite0 · FP16 v1；Tan 等，2020。</li><li>Google MoveNet.SinglePose.Lightning · TFJS v4。</li><li>TensorFlow.js WASM 4.22.0。</li><li>Alam 等，GMDCSA-24 v2.1，CC BY 4.0。</li><li>Zhang 等，EDF，CC BY 4.0。</li></ol>
+<p>模型出处、许可证和摘要可在仓库中的 SOURCES.md查阅。</p></dialog>
+<dialog id="panel"><div class="cap"><h2 id="panelTitle"></h2><button class="icon" data-close aria-label="关闭"><i data-i="x"></i></button></div><div id="panelBody"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="vendor/pose2/tf.min.js"></script><script src="vendor/pose2/tf-backend-wasm.min.js"></script><script src="main.mjs" type="module"></script></body></html>
